@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Georgia Power Energy Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+:root {
+  --primary: #5ac6d7;
+  --primary-light: #e3f5f8;
+  --primary-dark: #032147;
+  --green: #5ac6d7;
+  --green-light: #e3f5f8;
+  --red: #ff6985;
+  --red-light: #ffe3e9;
+  --amber: #efc45f;
+  --amber-light: #fdf3d6;
+  --purple: #973497;
+  --orange: #ff6985;
+  --teal: #032147;
+  --bg: #f8f9fa;
+  --text: #032147;
+  --text-secondary: #545e68;
+  --border: #dadce0;
+  --card-bg: #ffffff;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,.1);
+  --radius: 12px;
+  --chart-blue: #5ac6d7;
+  --chart-red: #ff6985;
+  --chart-green: #5ac6d7;
+  --chart-amber: #efc45f;
+  --chart-purple: #973497;
+  --chart-orange: #ff6985;
+  --heatmap-0: #e3f5f8;
+  --heatmap-1: #b5e4ec;
+  --heatmap-2: #5ac6d7;
+  --heatmap-3: #2a7f94;
+  --heatmap-4: #032147;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+
+/* Nav */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--card-bg); border-bottom: 1px solid var(--border);
+  padding: 0 24px; display: flex; align-items: center; gap: 4px;
+  overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+}
+.nav::-webkit-scrollbar { display: none; }
+.nav-brand {
+  font-weight: 700; font-size: 16px; color: var(--primary);
+  margin-right: 16px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px;
+}
+.nav-brand .material-icons { font-size: 22px; }
+.nav-tab {
+  padding: 12px 20px; font-size: 13px; font-weight: 500;
+  color: var(--text-secondary); text-decoration: none; cursor: pointer;
+  border-bottom: 2px solid transparent; transition: all .2s;
+  flex-shrink: 0; display: flex; align-items: center; gap: 6px;
+  background: none; border-top: none; border-left: none; border-right: none;
+}
+.nav-tab:hover { color: var(--text); }
+.nav-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.nav-tab .material-icons { font-size: 18px; }
+
+/* Container & Layout */
+.container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+.section { margin-bottom: 32px; }
+.section-title {
+  font-size: 20px; font-weight: 700; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.section-title .material-icons { color: var(--primary); font-size: 24px; }
+
+/* Sub-tabs */
+.sub-tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+.sub-tab {
+  padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 20px;
+  background: var(--card-bg); color: var(--text-secondary); transition: all .2s;
+}
+.sub-tab:hover { border-color: var(--primary); color: var(--primary); }
+.sub-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+.sub-pane { display: none; }
+.sub-pane.active { display: block; }
+
+/* Cards */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.kpi-card {
+  background: var(--card-bg); border-radius: var(--radius);
+  padding: 20px; box-shadow: var(--shadow); border: 1px solid var(--border);
+}
+.kpi-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.kpi-value { font-size: 28px; font-weight: 700; font-family: 'Roboto Mono', monospace; line-height: 1.2; }
+.kpi-sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.kpi-value.green { color: var(--green); }
+.kpi-value.red { color: var(--red); }
+.kpi-value.blue { color: var(--primary); }
+
+/* Chart containers */
+.chart-card {
+  background: var(--card-bg); border-radius: var(--radius);
+  padding: 20px; box-shadow: var(--shadow); border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.chart-wrap { position: relative; height: 350px; width: 100%; }
+.chart-wrap canvas { position: absolute; inset: 0; }
+.chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+.chart-title { font-size: 16px; font-weight: 600; }
+
+/* Toggle buttons */
+.toggle-group { display: flex; gap: 4px; flex-wrap: wrap; }
+.toggle-btn {
+  padding: 6px 14px; font-size: 12px; font-weight: 500; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card-bg); color: var(--text-secondary); transition: all .15s;
+}
+.toggle-btn:hover { border-color: var(--primary); color: var(--primary); }
+.toggle-btn.active { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+
+/* Date range controls */
+.date-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.date-controls input[type="date"] {
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+  font-size: 12px; font-family: inherit;
+}
+
+/* Stats row */
+.stats-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.stat-box {
+  background: var(--bg); border-radius: 8px; padding: 10px 14px;
+  flex: 1; min-width: 120px; text-align: center;
+}
+.stat-label { font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+.stat-value { font-size: 16px; font-weight: 700; font-family: 'Roboto Mono', monospace; }
+
+/* Insight cards */
+.insight-card {
+  border-radius: 8px; padding: 16px 20px; margin-bottom: 12px;
+  font-size: 14px; line-height: 1.6; display: flex; align-items: flex-start; gap: 12px;
+  border-left: 4px solid;
+}
+.insight-card.warning { background: var(--red-light); border-color: var(--red); }
+.insight-card.success { background: var(--green-light); border-color: var(--green); }
+.insight-card.neutral { background: var(--primary-light); border-color: var(--primary); }
+.insight-card.info { background: var(--amber-light); border-color: var(--amber); }
+.insight-card .material-icons { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+.insight-card.warning .material-icons { color: var(--red); }
+.insight-card.success .material-icons { color: var(--green); }
+.insight-card.neutral .material-icons { color: var(--primary); }
+.insight-card.info .material-icons { color: var(--amber); }
+.insight-val { font-weight: 700; font-family: 'Roboto Mono', monospace; }
+
+/* Efficiency score */
+.efficiency-container { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; }
+.score-ring {
+  position: relative; width: 160px; height: 160px; flex-shrink: 0;
+}
+.score-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.score-ring .bg { fill: none; stroke: var(--border); stroke-width: 10; }
+.score-ring .fg { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .8s ease; }
+.score-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.score-number { font-size: 36px; font-weight: 700; font-family: 'Roboto Mono', monospace; }
+.score-grade { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.score-details { flex: 1; min-width: 250px; }
+.score-component {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+}
+.score-bar-bg { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.score-bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease; }
+.score-comp-label { font-size: 13px; font-weight: 500; min-width: 140px; }
+.score-comp-val { font-size: 13px; font-weight: 600; font-family: 'Roboto Mono', monospace; min-width: 40px; text-align: right; }
+
+/* Anomaly table */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th {
+  text-align: left; padding: 10px 12px; font-weight: 600;
+  border-bottom: 2px solid var(--border); color: var(--text-secondary);
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.data-table tr:hover { background: var(--bg); }
+.data-table .highlight { background: var(--red-light); }
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 12px;
+  font-size: 11px; font-weight: 600;
+}
+.badge.weather { background: var(--amber-light); color: #032147; }
+.badge.behavioral { background: var(--primary-light); color: var(--primary); }
+
+/* Savings card */
+.savings-card {
+  background: var(--card-bg); border-radius: var(--radius);
+  padding: 20px; box-shadow: var(--shadow); border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.savings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.savings-title { font-size: 15px; font-weight: 600; }
+.savings-amount { font-size: 18px; font-weight: 700; color: var(--green); font-family: 'Roboto Mono', monospace; }
+.savings-detail { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+
+/* Side by side */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+/* Heatmap */
+.heatmap-tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+.heatmap-tab {
+  padding: 6px 14px; font-size: 12px; font-weight: 500; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card-bg); color: var(--text-secondary);
+}
+.heatmap-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+.heatmap-grid { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; padding-bottom: 8px; }
+.heatmap-row { display: flex; gap: 2px; align-items: center; }
+.heatmap-label { width: 32px; font-size: 10px; color: var(--text-secondary); text-align: right; padding-right: 4px; flex-shrink: 0; }
+.heatmap-cell {
+  width: 14px; height: 14px; border-radius: 2px; flex-shrink: 0;
+  position: relative; cursor: pointer;
+}
+.heatmap-cell:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.heatmap-tooltip {
+  display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: var(--text); color: white; padding: 4px 8px; border-radius: 4px;
+  font-size: 11px; white-space: nowrap; z-index: 10; pointer-events: none;
+}
+.heatmap-cell:hover .heatmap-tooltip { display: block; }
+.heatmap-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-secondary); margin-top: 8px; }
+.heatmap-legend-cell { width: 14px; height: 14px; border-radius: 2px; }
+
+/* Calendar heatmap */
+.cal-grid { display: flex; gap: 2px; overflow-x: auto; padding-bottom: 8px; }
+.cal-col { display: flex; flex-direction: column; gap: 2px; }
+.cal-cell {
+  width: 14px; height: 14px; border-radius: 2px; flex-shrink: 0;
+  position: relative; cursor: pointer;
+}
+.cal-cell:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.cal-cell:hover .heatmap-tooltip { display: block; }
+.cal-labels { display: flex; flex-direction: column; gap: 2px; margin-right: 4px; }
+.cal-label { height: 14px; font-size: 10px; color: var(--text-secondary); display: flex; align-items: center; }
+
+/* Loading state */
+.loading { display: flex; align-items: center; justify-content: center; padding: 60px; color: var(--text-secondary); }
+.loading::after {
+  content: ''; width: 24px; height: 24px; border: 3px solid var(--border);
+  border-top-color: var(--primary); border-radius: 50%;
+  animation: spin .6s linear infinite; margin-left: 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+/* Global date filter */
+.nav-spacer { flex: 1; }
+.global-filter {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;
+}
+.global-filter input[type="date"] {
+  padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px;
+  font-size: 12px; font-family: inherit; background: var(--bg);
+}
+.global-filter .filter-label {
+  font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;
+}
+.global-filter .filter-reset {
+  padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card-bg); color: var(--text-secondary); transition: all .15s;
+}
+.global-filter .filter-reset:hover { border-color: var(--red); color: var(--red); }
+.global-filter .filter-active {
+  background: var(--primary-light); border-color: var(--primary); color: var(--primary);
+}
+@media (max-width: 640px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-value { font-size: 22px; }
+  .container { padding: 16px; }
+  .nav { padding: 0 12px; flex-wrap: wrap; }
+  .nav-tab { padding: 10px 12px; font-size: 12px; }
+  .global-filter { width: 100%; justify-content: center; padding: 8px 0; }
+}
+</style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="nav">
+  <div class="nav-brand"><span class="material-icons">bolt</span> Energy Dashboard</div>
+  <button class="nav-tab active" data-tab="overview"><span class="material-icons">dashboard</span> Overview</button>
+  <button class="nav-tab" data-tab="usage"><span class="material-icons">electric_bolt</span> Usage</button>
+  <button class="nav-tab" data-tab="costs"><span class="material-icons">payments</span> Costs</button>
+  <button class="nav-tab" data-tab="weather"><span class="material-icons">thermostat</span> Weather</button>
+  <button class="nav-tab" data-tab="insights"><span class="material-icons">lightbulb</span> Insights</button>
+  <div class="global-filter">
+    <span class="filter-label">Filter:</span>
+    <input type="date" id="globalStart" title="Start date">
+    <span style="color:var(--text-secondary);font-size:12px;">to</span>
+    <input type="date" id="globalEnd" title="End date">
+    <button class="filter-reset" id="filterApply" title="Apply filter"><span class="material-icons" style="font-size:14px;vertical-align:middle;">filter_alt</span> Apply</button>
+    <button class="filter-reset" id="filterReset" title="Reset to all data"><span class="material-icons" style="font-size:14px;vertical-align:middle;">clear</span> Reset</button>
+  </div>
+</nav>
+
+<div class="container">
+
+<!-- ============================================================ -->
+<!-- TAB: Overview                                                 -->
+<!-- ============================================================ -->
+<div class="tab-pane active" id="tab-overview">
+  <div class="kpi-grid" id="overviewKpis"></div>
+  <div id="overviewInsights"></div>
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Last 30 Days</span></div>
+    <div class="chart-wrap"><canvas id="overview30dChart"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Bill Projection</span></div>
+      <div id="projectionInfo"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Efficiency Score</span></div>
+      <div id="overviewEfficiency"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TAB: Usage                                                    -->
+<!-- ============================================================ -->
+<div class="tab-pane" id="tab-usage">
+  <div class="sub-tabs">
+    <button class="sub-tab active" data-subtab="usage-timeline">Timeline</button>
+    <button class="sub-tab" data-subtab="usage-patterns">Patterns</button>
+    <button class="sub-tab" data-subtab="usage-calendar">Calendar</button>
+  </div>
+
+  <!-- Sub: Timeline -->
+  <div class="sub-pane active" id="sub-usage-timeline">
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Usage Timeline</span>
+        <div class="date-controls">
+          <div class="toggle-group" id="granularityToggle">
+            <button class="toggle-btn" data-gran="hourly">Hourly</button>
+            <button class="toggle-btn active" data-gran="daily">Daily</button>
+          </div>
+          <div class="toggle-group" id="timelineRange">
+            <button class="toggle-btn" data-days="7">7d</button>
+            <button class="toggle-btn" data-days="30">30d</button>
+            <button class="toggle-btn active" data-days="90">90d</button>
+            <button class="toggle-btn" data-days="365">1y</button>
+            <button class="toggle-btn" data-days="ytd">YTD</button>
+            <button class="toggle-btn" data-days="all">All</button>
+          </div>
+          <input type="date" id="tlStart"> <span style="color:var(--text-secondary)">to</span> <input type="date" id="tlEnd">
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="timelineChart"></canvas></div>
+      <div class="stats-row" id="timelineStats"></div>
+    </div>
+  </div>
+
+  <!-- Sub: Patterns -->
+  <div class="sub-pane" id="sub-usage-patterns">
+    <!-- Hour of Day -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Hour-of-Day Profile</span>
+        <div class="toggle-group" id="hodToggle">
+          <button class="toggle-btn active" data-hod="all">All Days</button>
+          <button class="toggle-btn" data-hod="weekday">Weekdays</button>
+          <button class="toggle-btn" data-hod="weekend">Weekends</button>
+          <button class="toggle-btn" data-hod="compare">Compare</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="hodChart"></canvas></div>
+      <div class="stats-row" id="hodStats"></div>
+    </div>
+    <!-- Day of Week -->
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Day-of-Week Profile</span></div>
+      <div class="chart-wrap"><canvas id="dowChart"></canvas></div>
+      <div class="stats-row" id="dowStats"></div>
+    </div>
+    <!-- Seasonal -->
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="chart-header"><span class="chart-title">Seasonal Usage Profile</span></div>
+        <div class="chart-wrap"><canvas id="seasonUsageChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><span class="chart-title">Seasonal Cost Profile</span></div>
+        <div class="chart-wrap"><canvas id="seasonCostChart"></canvas></div>
+      </div>
+    </div>
+    <!-- Peak Analysis -->
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="chart-header"><span class="chart-title">Peak Hour Distribution</span></div>
+        <div class="chart-wrap"><canvas id="peakDistChart"></canvas></div>
+        <div class="stats-row" id="peakStats"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title">Daily Profile</span>
+          <input type="date" id="profileDate">
+        </div>
+        <div class="chart-wrap"><canvas id="dailyProfileChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sub: Calendar -->
+  <div class="sub-pane" id="sub-usage-calendar">
+    <!-- Daily Heatmap -->
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Daily Usage Calendar</span></div>
+      <div class="heatmap-tabs" id="calYearTabs"></div>
+      <div style="display:flex;">
+        <div class="cal-labels" id="calLabels"></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="heatmap-legend" id="calLegend"></div>
+    </div>
+    <!-- Hourly Heatmap -->
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Hourly Usage Heatmap</span></div>
+      <div class="heatmap-tabs" id="hmYearTabs"></div>
+      <div class="heatmap-grid" id="hmGrid"></div>
+      <div class="heatmap-legend" id="hmLegend"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TAB: Costs                                                    -->
+<!-- ============================================================ -->
+<div class="tab-pane" id="tab-costs">
+  <div class="kpi-grid" id="costsKpis"></div>
+  <!-- Monthly Cost Trend -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Monthly Cost Trend</span></div>
+    <div class="chart-wrap"><canvas id="monthlyCostChart"></canvas></div>
+  </div>
+  <!-- YoY Cost -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <span class="chart-title">Year-over-Year Comparison</span>
+      <div class="toggle-group" id="yoyToggle">
+        <button class="toggle-btn active" data-yoy="total_kwh">Total kWh</button>
+        <button class="toggle-btn" data-yoy="avg_kwh">Avg Daily</button>
+        <button class="toggle-btn" data-yoy="total_cost">Total Cost</button>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="yoyChart"></canvas></div>
+  </div>
+  <!-- Rate + Cumulative -->
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Effective Rate ($/kWh)</span></div>
+      <div class="chart-wrap"><canvas id="rateChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Cumulative Cost</span></div>
+      <div class="chart-wrap"><canvas id="cumulChart"></canvas></div>
+    </div>
+  </div>
+  <!-- Cost by Hour -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <span class="chart-title">Cost by Time of Day</span>
+      <div class="toggle-group" id="costHourToggle">
+        <button class="toggle-btn active" data-ch="all">All Days</button>
+        <button class="toggle-btn" data-ch="weekday">Weekdays</button>
+        <button class="toggle-btn" data-ch="weekend">Weekends</button>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="costByHourChart"></canvas></div>
+    <div id="costHourInsight"></div>
+  </div>
+  <!-- Monthly Table -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Monthly Breakdown</span></div>
+    <div style="overflow-x:auto;" id="monthlyTableContainer"></div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TAB: Weather                                                  -->
+<!-- ============================================================ -->
+<div class="tab-pane" id="tab-weather">
+  <div class="kpi-grid" id="weatherKpis"></div>
+  <!-- Temp vs Usage scatter -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Temperature vs Usage</span></div>
+    <div class="chart-wrap"><canvas id="tempScatterChart"></canvas></div>
+  </div>
+  <!-- Temp Bands -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Usage by Temperature Range</span></div>
+    <div class="chart-wrap"><canvas id="tempBandChart"></canvas></div>
+  </div>
+  <!-- Monthly temp overlay -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Monthly Usage vs Temperature</span></div>
+    <div class="chart-wrap"><canvas id="monthlyTempChart"></canvas></div>
+  </div>
+  <div id="weatherInsights"></div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TAB: Insights                                                 -->
+<!-- ============================================================ -->
+<div class="tab-pane" id="tab-insights">
+  <!-- Efficiency Score -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Efficiency Score</span></div>
+    <div class="efficiency-container" id="efficiencyScore"></div>
+  </div>
+  <!-- Savings -->
+  <div class="section">
+    <div class="section-title"><span class="material-icons">savings</span> Savings Opportunities</div>
+    <div id="savingsTotal"></div>
+    <div id="savingsCards"></div>
+  </div>
+  <!-- Baseline -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Always-On (Baseload) Analysis</span></div>
+    <div id="baselineInfo"></div>
+    <div class="chart-wrap"><canvas id="baselineChart"></canvas></div>
+  </div>
+  <!-- Anomalies -->
+  <div class="chart-card">
+    <div class="chart-header"><span class="chart-title">Unusual Usage Days</span></div>
+    <div id="anomalySummary"></div>
+    <div style="overflow-x:auto;" id="anomalyTable"></div>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<script>
+// ---------------------------------------------------------------------------
+// Globals & Helpers
+// ---------------------------------------------------------------------------
+const COLORS = {
+  blue: '#5ac6d7', red: '#ff6985', green: '#032147', amber: '#efc45f',
+  purple: '#973497', orange: '#ff6985', teal: '#efc45f',
+};
+const YEAR_COLORS = {'2022':'#545e68','2023':'#5ac6d7','2024':'#efc45f','2025':'#973497','2026':'#ff6985','2027':'#032147'};
+const HEATMAP = ['#e3f5f8','#b5e4ec','#5ac6d7','#2a7f94','#032147'];
+const SEASON_COLORS = {Winter:'#5ac6d7',Spring:'#efc45f',Summer:'#ff6985',Fall:'#973497'};
+
+function fmt(n, d=0) { return n == null ? '—' : Number(n).toLocaleString(undefined, {minimumFractionDigits:d, maximumFractionDigits:d}); }
+function fmtDollar(n) { return n == null ? '—' : '$' + Number(n).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function statHTML(label, value) { return `<div class="stat-box"><div class="stat-label">${label}</div><div class="stat-value">${value}</div></div>`; }
+
+function animateValue(el, end, decimals=0, prefix='', suffix='') {
+  const start = 0; const duration = 700; const startTime = performance.now();
+  function tick(now) {
+    const t = Math.min((now - startTime) / duration, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    el.textContent = prefix + fmt(start + (end - start) * ease, decimals) + suffix;
+    if (t < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function destroyChart(chart) { if (chart) chart.destroy(); return null; }
+
+Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+Chart.defaults.font.size = 12;
+Chart.defaults.color = '#545e68';
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+
+// Tab state
+const tabLoaded = { overview: false, usage: false, costs: false, weather: false, insights: false };
+let currentTab = 'overview';
+let usageData = {};
+let costsData = {};
+let weatherData = {};
+let insightsData = {};
+
+// Chart instances
+let overview30dChart = null;
+let timelineChart = null;
+let hodChart = null;
+let dowChartInst = null;
+let seasonUsageChart = null;
+let seasonCostChart = null;
+let peakDistChart = null;
+let dailyProfileChart = null;
+let monthlyCostChart = null;
+let yoyChart = null;
+let rateChart = null;
+let cumulChart = null;
+let costByHourChart = null;
+let tempScatterChart = null;
+let tempBandChart = null;
+let monthlyTempChart = null;
+let baselineChart = null;
+
+// ---------------------------------------------------------------------------
+// Global Date Filter
+// ---------------------------------------------------------------------------
+let globalStart = '';
+let globalEnd = '';
+
+function globalFilterQS() {
+  const parts = [];
+  if (globalStart) parts.push('start=' + globalStart);
+  if (globalEnd) parts.push('end=' + globalEnd);
+  return parts.length ? '?' + parts.join('&') : '';
+}
+
+function isFiltered() { return !!(globalStart || globalEnd); }
+
+function updateFilterUI() {
+  const applyBtn = document.getElementById('filterApply');
+  applyBtn.classList.toggle('filter-active', isFiltered());
+}
+
+async function applyGlobalFilter() {
+  globalStart = document.getElementById('globalStart').value;
+  globalEnd = document.getElementById('globalEnd').value;
+  updateFilterUI();
+  // Mark all tabs as needing reload
+  Object.keys(tabLoaded).forEach(k => tabLoaded[k] = false);
+  // Reload current tab
+  await loadTab(currentTab);
+}
+
+function resetGlobalFilter() {
+  globalStart = '';
+  globalEnd = '';
+  document.getElementById('globalStart').value = '';
+  document.getElementById('globalEnd').value = '';
+  updateFilterUI();
+  Object.keys(tabLoaded).forEach(k => tabLoaded[k] = false);
+  loadTab(currentTab);
+}
+
+document.getElementById('filterApply').addEventListener('click', applyGlobalFilter);
+document.getElementById('filterReset').addEventListener('click', resetGlobalFilter);
+// Also apply on Enter key in date inputs
+document.getElementById('globalStart').addEventListener('keydown', e => { if (e.key === 'Enter') applyGlobalFilter(); });
+document.getElementById('globalEnd').addEventListener('keydown', e => { if (e.key === 'Enter') applyGlobalFilter(); });
+
+// ---------------------------------------------------------------------------
+// Tab Switching
+// ---------------------------------------------------------------------------
+document.querySelectorAll('.nav-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    if (tab === currentTab) return;
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    currentTab = tab;
+    if (!tabLoaded[tab]) loadTab(tab);
+  });
+});
+
+// Sub-tab switching
+document.querySelectorAll('.sub-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const subtab = btn.dataset.subtab;
+    btn.parentElement.querySelectorAll('.sub-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    btn.closest('.tab-pane').querySelectorAll('.sub-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById('sub-' + subtab).classList.add('active');
+  });
+});
+
+async function loadTab(tab) {
+  const loaders = { overview: loadOverview, usage: loadUsage, costs: loadCosts, weather: loadWeather, insights: loadInsights };
+  await loaders[tab]();
+  tabLoaded[tab] = true;
+}
+
+// ---------------------------------------------------------------------------
+// OVERVIEW TAB
+// ---------------------------------------------------------------------------
+async function loadOverview() {
+  const res = await fetch('/api/tab/overview' + globalFilterQS());
+  const data = await res.json();
+  const k = data.kpis;
+  const proj = data.bill_projection;
+  const eff = data.efficiency;
+
+  // Set global filter date bounds (only on first load, not when filtered)
+  if (!isFiltered()) {
+    document.getElementById('globalStart').min = k.data_start;
+    document.getElementById('globalStart').max = k.data_end;
+    document.getElementById('globalEnd').min = k.data_start;
+    document.getElementById('globalEnd').max = k.data_end;
+  }
+
+  // KPI cards
+  const kpiEl = document.getElementById('overviewKpis');
+  kpiEl.innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Latest Usage</div><div class="kpi-value" id="kv-latest">${fmt(k.latest_kwh,1)}</div><div class="kpi-sub">${k.latest_date} &mdash; ${fmtDollar(k.latest_cost)}${k.latest_high_temp != null ? ' &mdash; '+fmt(k.latest_low_temp,0)+'–'+fmt(k.latest_high_temp,0)+'°F' : ''}</div></div>
+    <div class="kpi-card"><div class="kpi-label">This Month (Projected)</div><div class="kpi-value blue" id="kv-proj">${fmtDollar(k.cm_proj_cost)}</div><div class="kpi-sub">${fmt(k.cm_proj_kwh,0)} kWh &mdash; Day ${k.cm_days_elapsed}/${k.cm_days_total}</div></div>
+    <div class="kpi-card"><div class="kpi-label">vs Last Month</div><div class="kpi-value ${k.mom_kwh_pct > 0 ? 'red' : 'green'}">${k.mom_kwh_pct > 0 ? '+' : ''}${fmt(k.mom_kwh_pct,1)}%</div><div class="kpi-sub">${k.prev_month}: ${fmt(k.pm_total_kwh,0)} kWh (${fmtDollar(k.pm_total_cost)})</div></div>
+    <div class="kpi-card"><div class="kpi-label">7-Day Average</div><div class="kpi-value">${fmt(k.roll7_kwh,1)}</div><div class="kpi-sub">kWh/day &mdash; 30d avg: ${fmt(k.roll30_kwh,1)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Year-to-Date</div><div class="kpi-value">${fmtDollar(k.ytd_cost)}</div><div class="kpi-sub">${fmt(k.ytd_kwh,0)} kWh</div></div>
+    <div class="kpi-card"><div class="kpi-label">All-Time Usage</div><div class="kpi-value">${fmt(k.total_kwh,0)}</div><div class="kpi-sub">kWh &mdash; ${fmtDollar(k.total_cost)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg Rate</div><div class="kpi-value">${fmt(k.avg_rate * 100, 1)}¢</div><div class="kpi-sub">per kWh (effective)</div></div>
+    <div class="kpi-card"><div class="kpi-label">Data Span</div><div class="kpi-value">${fmt(k.total_days,0)}</div><div class="kpi-sub">days &mdash; ${k.data_start} to ${k.data_end}</div></div>
+  `;
+
+  // Insights
+  const insEl = document.getElementById('overviewInsights');
+  insEl.innerHTML = (data.insights || []).map(i =>
+    `<div class="insight-card ${i.type}"><span class="material-icons">${i.icon}</span><span>${i.text}</span></div>`
+  ).join('');
+
+  // 30-day chart
+  const daily = data.daily_30d;
+  overview30dChart = destroyChart(overview30dChart);
+  overview30dChart = new Chart(document.getElementById('overview30dChart'), {
+    type: 'bar',
+    data: {
+      labels: daily.map(d => d.date),
+      datasets: [
+        { label: 'kWh', data: daily.map(d => d.usage_kwh), backgroundColor: COLORS.blue + '80', borderRadius: 3, order: 2 },
+        { label: 'Cost ($)', data: daily.map(d => d.cost_dollars), type: 'line', borderColor: COLORS.green, borderWidth: 2, pointRadius: 0, yAxisID: 'y1', order: 1 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { type: 'time', time: { unit: 'day', tooltipFormat: 'MMM d' }, grid: { display: false } },
+        y: { title: { display: true, text: 'kWh' }, beginAtZero: true },
+        y1: { position: 'right', title: { display: true, text: '$' }, beginAtZero: true, grid: { display: false } },
+      },
+      plugins: { legend: { display: true } },
+    },
+  });
+
+  // Projection info
+  const projEl = document.getElementById('projectionInfo');
+  const p = proj.projections;
+  projEl.innerHTML = `
+    <div class="stats-row">
+      ${statHTML('Actual So Far', fmtDollar(proj.actual_so_far.cost) + ' (' + fmt(proj.actual_so_far.kwh,0) + ' kWh)')}
+      ${statHTML('Linear Projection', fmtDollar(p.linear.cost))}
+      ${statHTML('Seasonal Adj.', fmtDollar(p.seasonal.cost))}
+      ${statHTML('Pessimistic', fmtDollar(p.pessimistic.cost))}
+    </div>
+    <div class="stats-row" style="margin-top:8px;">
+      ${statHTML('vs Last Month', (proj.vs_last_month.cost_pct > 0 ? '+' : '') + fmt(proj.vs_last_month.cost_pct,1) + '%')}
+      ${statHTML('vs Last Year', (proj.vs_last_year.cost_pct > 0 ? '+' : '') + fmt(proj.vs_last_year.cost_pct,1) + '%')}
+      ${statHTML('Days Remaining', proj.days_remaining)}
+    </div>
+  `;
+
+  // Efficiency mini
+  renderEfficiencyMini(eff, document.getElementById('overviewEfficiency'));
+}
+
+function renderEfficiencyMini(eff, container) {
+  const pct = eff.overall_score;
+  const circ = 2 * Math.PI * 60;
+  const offset = circ * (1 - pct / 100);
+  const color = pct >= 70 ? COLORS.green : pct >= 50 ? COLORS.amber : COLORS.red;
+  container.innerHTML = `
+    <div class="efficiency-container">
+      <div class="score-ring">
+        <svg viewBox="0 0 140 140"><circle class="bg" cx="70" cy="70" r="60"/><circle class="fg" cx="70" cy="70" r="60" stroke="${color}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg>
+        <div class="score-center"><div class="score-number">${pct}</div><div class="score-grade">${eff.grade}</div></div>
+      </div>
+      <div class="score-details">
+        ${Object.entries(eff.components).map(([key, c]) => `
+          <div class="score-component">
+            <span class="score-comp-label">${key.replace('_',' ').replace(/\b\w/g,l=>l.toUpperCase())}</span>
+            <div class="score-bar-bg"><div class="score-bar-fill" style="width:${c.score/c.max*100}%;background:${c.score/c.max>.6?COLORS.green:c.score/c.max>.4?COLORS.amber:COLORS.red}"></div></div>
+            <span class="score-comp-val">${c.score}/${c.max}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ---------------------------------------------------------------------------
+// USAGE TAB
+// ---------------------------------------------------------------------------
+let usageGranularity = 'daily';
+let usageRangeDays = 90;
+
+async function loadUsage() {
+  const res = await fetch('/api/tab/usage' + globalFilterQS());
+  usageData = await res.json();
+  renderTimeline();
+  renderHOD('all');
+  renderDOW();
+  renderSeasonal();
+  renderPeakAnalysis();
+  loadDailyProfile();
+  renderCalendarHeatmap();
+  renderHourlyHeatmap();
+}
+
+// Timeline
+function renderTimeline() {
+  const data = usageGranularity === 'daily' ? usageData.daily_90d : usageData.hourly_7d;
+  if (!data || !data.length) return;
+  const dateKey = usageGranularity === 'daily' ? 'date' : 'datetime';
+  const unit = usageGranularity === 'daily' ? 'day' : 'hour';
+  timelineChart = destroyChart(timelineChart);
+  timelineChart = new Chart(document.getElementById('timelineChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d[dateKey]),
+      datasets: [
+        { label: 'kWh', data: data.map(d => d.usage_kwh), backgroundColor: COLORS.blue + '80', borderRadius: 2, order: 2 },
+        { label: 'Cost ($)', data: data.map(d => d.cost_dollars), type: 'line', borderColor: COLORS.green, borderWidth: 2, pointRadius: 0, yAxisID: 'y1', order: 1 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { type: 'time', time: { unit, tooltipFormat: usageGranularity === 'daily' ? 'MMM d, yyyy' : 'MMM d, h a' }, grid: { display: false } },
+        y: { title: { display: true, text: 'kWh' }, beginAtZero: true },
+        y1: { position: 'right', title: { display: true, text: '$' }, beginAtZero: true, grid: { display: false } },
+      },
+      plugins: { legend: { display: true } },
+    },
+  });
+  const avgKwh = data.reduce((s,d) => s+d.usage_kwh, 0) / data.length;
+  const maxKwh = Math.max(...data.map(d => d.usage_kwh));
+  const totalKwh = data.reduce((s,d) => s+d.usage_kwh, 0);
+  const totalCost = data.reduce((s,d) => s+(d.cost_dollars||0), 0);
+  document.getElementById('timelineStats').innerHTML =
+    statHTML('Records', fmt(data.length)) +
+    statHTML('Avg kWh', fmt(avgKwh, 1)) +
+    statHTML('Max kWh', fmt(maxKwh, 1)) +
+    statHTML('Total kWh', fmt(totalKwh, 1)) +
+    statHTML('Total Cost', fmtDollar(totalCost));
+}
+
+// Granularity toggle
+document.getElementById('granularityToggle').addEventListener('click', async e => {
+  const btn = e.target.closest('.toggle-btn');
+  if (!btn) return;
+  const gran = btn.dataset.gran;
+  if (gran === usageGranularity) return;
+  document.querySelectorAll('#granularityToggle .toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  usageGranularity = gran;
+  if (gran === 'hourly' && !usageData.hourly_7d) {
+    const df = usageData.daily_90d;
+    const end = df[df.length-1].date;
+    const start = new Date(new Date(end).getTime() - 7*86400000).toISOString().slice(0,10);
+    const res = await fetch(`/api/hourly?start=${start}&end=${end}`);
+    usageData.hourly_7d = await res.json();
+  }
+  renderTimeline();
+});
+
+// Range toggle
+document.getElementById('timelineRange').addEventListener('click', async e => {
+  const btn = e.target.closest('.toggle-btn');
+  if (!btn) return;
+  document.querySelectorAll('#timelineRange .toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const days = btn.dataset.days;
+  const kpis = (await (await fetch('/api/kpis')).json());
+  const end = kpis.data_end;
+  let start;
+  if (days === 'all') { start = kpis.data_start; }
+  else if (days === 'ytd') { start = new Date(new Date(end).getFullYear(), 0, 1).toISOString().slice(0,10); }
+  else { start = new Date(new Date(end).getTime() - parseInt(days)*86400000).toISOString().slice(0,10); }
+
+  if (usageGranularity === 'hourly') {
+    const res = await fetch(`/api/hourly?start=${start}&end=${end}`);
+    usageData.hourly_7d = await res.json();
+  } else {
+    const res = await fetch(`/api/daily?start=${start}&end=${end}`);
+    usageData.daily_90d = await res.json();
+  }
+  renderTimeline();
+});
+
+// Custom date inputs
+document.getElementById('tlStart').addEventListener('change', fetchCustomRange);
+document.getElementById('tlEnd').addEventListener('change', fetchCustomRange);
+async function fetchCustomRange() {
+  const start = document.getElementById('tlStart').value;
+  const end = document.getElementById('tlEnd').value;
+  if (!start || !end) return;
+  document.querySelectorAll('#timelineRange .toggle-btn').forEach(b => b.classList.remove('active'));
+  if (usageGranularity === 'hourly') {
+    const res = await fetch(`/api/hourly?start=${start}&end=${end}`);
+    usageData.hourly_7d = await res.json();
+  } else {
+    const res = await fetch(`/api/daily?start=${start}&end=${end}`);
+    usageData.daily_90d = await res.json();
+  }
+  renderTimeline();
+}
+
+// Hour-of-Day
+function renderHOD(mode) {
+  const hod = usageData.hourly_hod;
+  if (!hod) return;
+  hodChart = destroyChart(hodChart);
+  const ctx = document.getElementById('hodChart');
+
+  if (mode === 'compare') {
+    const wd = hod.compare.weekday;
+    const we = hod.compare.weekend;
+    hodChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: wd.map(d => d.hour + ':00'),
+        datasets: [
+          { label: 'Weekday Avg', data: wd.map(d => d.avg_kwh), backgroundColor: COLORS.blue + 'AA' },
+          { label: 'Weekend Avg', data: we.map(d => d.avg_kwh), backgroundColor: COLORS.amber + 'AA' },
+        ],
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: 'kWh' } } } },
+    });
+  } else {
+    const d = hod[mode] || hod.all;
+    hodChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: d.map(r => r.hour + ':00'),
+        datasets: [
+          { label: 'Avg kWh', data: d.map(r => r.avg_kwh), backgroundColor: COLORS.blue + 'AA', order: 2 },
+          { label: 'Median kWh', data: d.map(r => r.median_kwh), backgroundColor: COLORS.teal + '88', order: 3 },
+          { label: 'Avg Cost ($)', data: d.map(r => r.avg_cost), type: 'line', borderColor: COLORS.green, borderWidth: 2, pointRadius: 0, yAxisID: 'y1', order: 1 },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: 'kWh' } },
+          y1: { position: 'right', beginAtZero: true, title: { display: true, text: '$' }, grid: { display: false } },
+        },
+      },
+    });
+    if (d.length) {
+      const busiest = d.reduce((a,b) => a.avg_kwh > b.avg_kwh ? a : b);
+      const quietest = d.reduce((a,b) => a.avg_kwh < b.avg_kwh ? a : b);
+      const cheapest = d.reduce((a,b) => a.avg_cost < b.avg_cost ? a : b);
+      document.getElementById('hodStats').innerHTML =
+        statHTML('Busiest Hour', busiest.hour + ':00 (' + fmt(busiest.avg_kwh,2) + ' kWh)') +
+        statHTML('Quietest Hour', quietest.hour + ':00 (' + fmt(quietest.avg_kwh,2) + ' kWh)') +
+        statHTML('Cheapest Hour', cheapest.hour + ':00 (' + fmtDollar(cheapest.avg_cost) + ')') +
+        statHTML('Peak:Trough', fmt(busiest.avg_kwh / quietest.avg_kwh, 1) + 'x');
+    }
+  }
+}
+
+document.getElementById('hodToggle').addEventListener('click', e => {
+  const btn = e.target.closest('.toggle-btn');
+  if (!btn) return;
+  document.querySelectorAll('#hodToggle .toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderHOD(btn.dataset.hod);
+});
+
+// Day of Week
+function renderDOW() {
+  const data = usageData.day_of_week;
+  if (!data) return;
+  dowChartInst = destroyChart(dowChartInst);
+  const colors = data.map(d => d.day_of_week >= 5 ? COLORS.amber + 'AA' : COLORS.blue + 'AA');
+  dowChartInst = new Chart(document.getElementById('dowChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.day_name),
+      datasets: [
+        { label: 'Avg kWh', data: data.map(d => d.avg_kwh), backgroundColor: colors },
+        { label: 'Median kWh', data: data.map(d => d.median_kwh), backgroundColor: colors.map(c => c.replace('AA','66')) },
+      ],
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: 'kWh' } } } },
+  });
+  const wdAvg = data.filter(d => d.day_of_week < 5).reduce((s,d) => s+d.avg_kwh, 0) / 5;
+  const weAvg = data.filter(d => d.day_of_week >= 5).reduce((s,d) => s+d.avg_kwh, 0) / 2;
+  const delta = ((weAvg - wdAvg) / wdAvg * 100).toFixed(1);
+  document.getElementById('dowStats').innerHTML =
+    statHTML('Weekday Avg', fmt(wdAvg, 1) + ' kWh') +
+    statHTML('Weekend Avg', fmt(weAvg, 1) + ' kWh') +
+    statHTML('Weekend vs Weekday', (delta > 0 ? '+' : '') + delta + '%');
+}
+
+// Seasonal
+function renderSeasonal() {
+  const sp = usageData.seasonal_profile;
+  if (!sp) return;
+  seasonUsageChart = destroyChart(seasonUsageChart);
+  seasonCostChart = destroyChart(seasonCostChart);
+  const seasons = ['Winter','Spring','Summer','Fall'];
+  const usageDS = seasons.map(s => ({
+    label: s, data: (sp[s]||[]).map(d => d.avg_kwh),
+    borderColor: SEASON_COLORS[s], borderWidth: 2, fill: false, pointRadius: 0, tension: 0.3,
+  }));
+  const costDS = seasons.map(s => ({
+    label: s, data: (sp[s]||[]).map(d => d.avg_cost),
+    borderColor: SEASON_COLORS[s], borderWidth: 2, fill: false, pointRadius: 0, tension: 0.3,
+  }));
+  const labels = Array.from({length:24}, (_,i) => i+':00');
+  seasonUsageChart = new Chart(document.getElementById('seasonUsageChart'), {
+    type: 'line', data: { labels, datasets: usageDS },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: 'Avg kWh' } } } },
+  });
+  seasonCostChart = new Chart(document.getElementById('seasonCostChart'), {
+    type: 'line', data: { labels, datasets: costDS },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: 'Avg Cost ($)' } } } },
+  });
+}
+
+// Peak Analysis
+function renderPeakAnalysis() {
+  const pk = usageData.hourly_peak;
+  if (!pk || !pk.distribution) return;
+  peakDistChart = destroyChart(peakDistChart);
+  peakDistChart = new Chart(document.getElementById('peakDistChart'), {
+    type: 'bar',
+    data: {
+      labels: pk.distribution.map(d => d.hour + ':00'),
+      datasets: [{ label: 'Days as Peak', data: pk.distribution.map(d => d.count), backgroundColor: COLORS.red + '99' }],
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } },
+  });
+  document.getElementById('peakStats').innerHTML =
+    statHTML('Most Common Peak', pk.most_common_peak_hour + ':00') +
+    statHTML('Avg Peak Usage', fmt(pk.avg_peak_usage, 2) + ' kWh') +
+    statHTML('Max Peak Usage', fmt(pk.max_peak_usage, 2) + ' kWh') +
+    statHTML('Days Analyzed', fmt(pk.total_days));
+}
+
+async function loadDailyProfile(dateStr) {
+  const url = dateStr ? `/api/hourly/daily-profile?date=${dateStr}` : '/api/hourly/daily-profile';
+  const res = await fetch(url);
+  const result = await res.json();
+  if (result.date) document.getElementById('profileDate').value = result.date;
+  dailyProfileChart = destroyChart(dailyProfileChart);
+  if (!result.data || !result.data.length) return;
+  dailyProfileChart = new Chart(document.getElementById('dailyProfileChart'), {
+    type: 'bar',
+    data: {
+      labels: result.data.map(d => d.hour + ':00'),
+      datasets: [
+        { label: 'kWh', data: result.data.map(d => d.usage_kwh), backgroundColor: COLORS.blue + 'AA' },
+        { label: 'Temp (°F)', data: result.data.map(d => d.temp_f), type: 'line', borderColor: COLORS.red, borderWidth: 2, pointRadius: 0, yAxisID: 'y1' },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: 'kWh' } },
+        y1: { position: 'right', title: { display: true, text: '°F' }, grid: { display: false } },
+      },
+    },
+  });
+}
+document.getElementById('profileDate').addEventListener('change', e => loadDailyProfile(e.target.value));
+
+// Calendar Heatmap
+function renderCalendarHeatmap(selectedYear) {
+  const hm = usageData.heatmap;
+  if (!hm) return;
+  const years = hm.years;
+  const tabsEl = document.getElementById('calYearTabs');
+  tabsEl.innerHTML = years.map(y =>
+    `<button class="heatmap-tab ${(selectedYear||years[years.length-1])===y?'active':''}" data-year="${y}">${y}</button>`
+  ).join('');
+  tabsEl.onclick = e => { const btn = e.target.closest('.heatmap-tab'); if (btn) renderCalendarHeatmap(parseInt(btn.dataset.year)); };
+
+  const year = selectedYear || years[years.length - 1];
+  const data = hm.data.filter(d => d.year === year);
+  const vals = data.map(d => d.usage_kwh);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  const tier = v => { const p = (v-minV)/(maxV-minV||1); return p<.2?0:p<.4?1:p<.6?2:p<.8?3:4; };
+
+  const dayLabels = ['Mon','','Wed','','Fri','','Sun'];
+  document.getElementById('calLabels').innerHTML = dayLabels.map(l => `<div class="cal-label">${l}</div>`).join('');
+
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  // Group by week
+  const weeks = {};
+  data.forEach(d => {
+    const w = d.week_of_year + (d.month === 1 && d.week_of_year > 50 ? -53 : 0);
+    if (!weeks[w]) weeks[w] = {};
+    weeks[w][d.day_of_week] = d;
+  });
+  const sortedWeeks = Object.keys(weeks).sort((a,b) => a-b);
+  sortedWeeks.forEach(w => {
+    const col = document.createElement('div');
+    col.className = 'cal-col';
+    for (let dow = 0; dow < 7; dow++) {
+      const cell = document.createElement('div');
+      cell.className = 'cal-cell';
+      const d = weeks[w][dow];
+      if (d) {
+        cell.style.background = HEATMAP[tier(d.usage_kwh)];
+        cell.innerHTML = `<div class="heatmap-tooltip">${d.date}: ${fmt(d.usage_kwh,1)} kWh</div>`;
+      } else {
+        cell.style.background = '#f0f0f0';
+      }
+      col.appendChild(cell);
+    }
+    grid.appendChild(col);
+  });
+
+  document.getElementById('calLegend').innerHTML =
+    'Less ' + HEATMAP.map(c => `<div class="heatmap-legend-cell" style="background:${c}"></div>`).join('') + ' More';
+}
+
+// Hourly Heatmap
+function renderHourlyHeatmap(selectedYear) {
+  const hm = usageData.hourly_heatmap;
+  if (!hm || !hm.data.length) return;
+  const years = hm.years;
+  const tabsEl = document.getElementById('hmYearTabs');
+  tabsEl.innerHTML = years.map(y =>
+    `<button class="heatmap-tab ${(selectedYear||years[years.length-1])===y?'active':''}" data-year="${y}">${y}</button>`
+  ).join('');
+  tabsEl.onclick = e => { const btn = e.target.closest('.heatmap-tab'); if (btn) renderHourlyHeatmap(parseInt(btn.dataset.year)); };
+
+  const year = selectedYear || years[years.length - 1];
+  const data = hm.data.filter(d => d.date.startsWith(String(year)));
+  const stats = hm.stats;
+
+  const map = {};
+  data.forEach(d => { if (!map[d.date]) map[d.date] = {}; map[d.date][d.hour] = d.usage_kwh; });
+  const dates = Object.keys(map).sort();
+  const tier = v => { if (v==null) return -1; const p=(v-stats.min)/(stats.max-stats.min||1); return p<.2?0:p<.4?1:p<.6?2:p<.8?3:4; };
+
+  const grid = document.getElementById('hmGrid');
+  grid.innerHTML = '';
+  for (let h = 0; h < 24; h++) {
+    const row = document.createElement('div');
+    row.className = 'heatmap-row';
+    row.innerHTML = `<div class="heatmap-label">${h}:00</div>`;
+    dates.forEach(dt => {
+      const v = map[dt]?.[h];
+      const cell = document.createElement('div');
+      cell.className = 'heatmap-cell';
+      cell.style.background = v != null ? HEATMAP[tier(v)] : '#f0f0f0';
+      if (v != null) cell.innerHTML = `<div class="heatmap-tooltip">${dt} ${h}:00 — ${fmt(v,2)} kWh</div>`;
+      row.appendChild(cell);
+    });
+    grid.appendChild(row);
+  }
+
+  document.getElementById('hmLegend').innerHTML =
+    'Less ' + HEATMAP.map(c => `<div class="heatmap-legend-cell" style="background:${c}"></div>`).join('') + ' More';
+}
+
+// ---------------------------------------------------------------------------
+// COSTS TAB
+// ---------------------------------------------------------------------------
+let yoyMetric = 'total_kwh';
+
+async function loadCosts() {
+  const res = await fetch('/api/tab/costs' + globalFilterQS());
+  costsData = await res.json();
+  const k = costsData.kpis;
+  const proj = costsData.bill_projection;
+
+  // KPIs
+  document.getElementById('costsKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Projected Bill</div><div class="kpi-value blue">${fmtDollar(proj.projections.linear.cost)}</div><div class="kpi-sub">${fmtDollar(proj.actual_so_far.cost)} so far (day ${proj.days_elapsed}/${proj.days_in_month})</div></div>
+    <div class="kpi-card"><div class="kpi-label">Last Month</div><div class="kpi-value">${fmtDollar(proj.vs_last_month.pm_cost)}</div><div class="kpi-sub">${fmt(proj.vs_last_month.pm_kwh,0)} kWh</div></div>
+    <div class="kpi-card"><div class="kpi-label">Year-to-Date</div><div class="kpi-value">${fmtDollar(k.ytd_cost)}</div><div class="kpi-sub">${fmt(k.ytd_kwh,0)} kWh</div></div>
+    <div class="kpi-card"><div class="kpi-label">All-Time</div><div class="kpi-value">${fmtDollar(k.total_cost)}</div><div class="kpi-sub">${fmt(k.total_days)} days</div></div>
+  `;
+
+  renderMonthlyCost();
+  renderYoY();
+  renderRateAndCumul();
+  renderCostByHour('all');
+  renderMonthlyTable();
+}
+
+function renderMonthlyCost() {
+  const m = costsData.monthly;
+  monthlyCostChart = destroyChart(monthlyCostChart);
+  const avgCost = m.reduce((s,d) => s+d.total_cost, 0) / m.length;
+  monthlyCostChart = new Chart(document.getElementById('monthlyCostChart'), {
+    type: 'bar',
+    data: {
+      labels: m.map(d => d.year_month),
+      datasets: [{
+        label: 'Monthly Cost ($)',
+        data: m.map(d => d.total_cost),
+        backgroundColor: m.map(d => d.total_cost > avgCost ? COLORS.red + '99' : COLORS.green + '99'),
+        borderRadius: 3,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, title: { display: true, text: '$' } }, x: { grid: { display: false } } },
+      plugins: { legend: { display: false } },
+    },
+  });
+}
+
+function renderYoY() {
+  const yr = costsData.yearly;
+  yoyChart = destroyChart(yoyChart);
+  const datasets = Object.keys(yr.series).map(y => ({
+    label: y,
+    data: yr.series[y][yoyMetric],
+    borderColor: YEAR_COLORS[y] || COLORS.purple,
+    borderWidth: 2, fill: false, pointRadius: 3, tension: 0.3,
+    spanGaps: true,
+  }));
+  yoyChart = new Chart(document.getElementById('yoyChart'), {
+    type: 'line',
+    data: { labels: yr.months, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, title: { display: true, text: yoyMetric === 'total_cost' ? '$' : 'kWh' } } },
+    },
+  });
+}
+
+document.getElementById('yoyToggle').addEventListener('click', e => {
+  const btn = e.target.closest('.toggle-btn');
+  if (!btn) return;
+  document.querySelectorAll('#yoyToggle .toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  yoyMetric = btn.dataset.yoy;
+  renderYoY();
+});
+
+function renderRateAndCumul() {
+  const ca = costsData.cost_analysis;
+  rateChart = destroyChart(rateChart);
+  cumulChart = destroyChart(cumulChart);
+  rateChart = new Chart(document.getElementById('rateChart'), {
+    type: 'line',
+    data: {
+      labels: ca.map(d => d.year_month),
+      datasets: [{ label: '$/kWh', data: ca.map(d => d.avg_rate), borderColor: COLORS.purple, borderWidth: 2, fill: { above: COLORS.purple + '20' }, pointRadius: 0, tension: 0.3 }],
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: '$/kWh' } }, x: { grid: { display: false } } } },
+  });
+  cumulChart = new Chart(document.getElementById('cumulChart'), {
+    type: 'line',
+    data: {
+      labels: ca.map(d => d.year_month),
+      datasets: [{ label: 'Cumulative $', data: ca.map(d => d.cumulative_cost), borderColor: COLORS.blue, borderWidth: 2, fill: { above: COLORS.blue + '20' }, pointRadius: 0, tension: 0.3 }],
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: '$' } }, x: { grid: { display: false } } } },
+  });
+}
+
+function renderCostByHour(dayType) {
+  const data = costsData.hourly_cost[dayType] || costsData.hourly_cost.all;
+  if (!data || !data.length) return;
+  costByHourChart = destroyChart(costByHourChart);
+  costByHourChart = new Chart(document.getElementById('costByHourChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.hour + ':00'),
+      datasets: [
+        { label: 'Avg Cost ($)', data: data.map(d => d.avg_cost), backgroundColor: COLORS.green + 'AA', order: 2 },
+        { label: 'Avg Rate ($/kWh)', data: data.map(d => d.avg_rate), type: 'line', borderColor: COLORS.purple, borderWidth: 2, pointRadius: 0, yAxisID: 'y1', order: 1 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: '$' } },
+        y1: { position: 'right', title: { display: true, text: '$/kWh' }, grid: { display: false } },
+      },
+    },
+  });
+  // Insight
+  const cheapest = data.reduce((a,b) => a.avg_cost < b.avg_cost ? a : b);
+  const priciest = data.reduce((a,b) => a.avg_cost > b.avg_cost ? a : b);
+  document.getElementById('costHourInsight').innerHTML = `
+    <div class="insight-card info">
+      <span class="material-icons">tips_and_updates</span>
+      <span>Your cheapest hour is <span class="insight-val">${cheapest.hour}:00</span> (${fmtDollar(cheapest.avg_cost)}/hr avg) and most expensive is <span class="insight-val">${priciest.hour}:00</span> (${fmtDollar(priciest.avg_cost)}/hr avg). Shifting usage from peak to off-peak hours can reduce costs.</span>
+    </div>
+  `;
+}
+
+document.getElementById('costHourToggle').addEventListener('click', e => {
+  const btn = e.target.closest('.toggle-btn');
+  if (!btn) return;
+  document.querySelectorAll('#costHourToggle .toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCostByHour(btn.dataset.ch);
+});
+
+function renderMonthlyTable() {
+  const m = costsData.monthly;
+  let html = `<table class="data-table"><thead><tr>
+    <th>Month</th><th>Total kWh</th><th>Avg kWh/day</th><th>Total Cost</th><th>Avg Rate</th><th>MoM %</th><th>Days</th>
+  </tr></thead><tbody>`;
+  [...m].reverse().forEach(r => {
+    const cls = Math.abs(r.mom_cost_pct) > 15 ? (r.mom_cost_pct > 0 ? 'highlight' : '') : '';
+    html += `<tr class="${cls}">
+      <td><strong>${r.year_month}</strong></td>
+      <td>${fmt(r.total_kwh,1)}</td><td>${fmt(r.avg_kwh,1)}</td>
+      <td>${fmtDollar(r.total_cost)}</td><td>${fmtDollar(r.avg_rate || (r.total_cost/r.total_kwh))}</td>
+      <td style="color:${r.mom_cost_pct>0?'var(--red)':r.mom_cost_pct<0?'var(--green)':'inherit'}">${r.mom_cost_pct>0?'+':''}${fmt(r.mom_cost_pct,1)}%</td>
+      <td>${r.count}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('monthlyTableContainer').innerHTML = html;
+}
+
+// ---------------------------------------------------------------------------
+// WEATHER TAB
+// ---------------------------------------------------------------------------
+async function loadWeather() {
+  const res = await fetch('/api/tab/weather' + globalFilterQS());
+  weatherData = await res.json();
+  renderWeatherKpis();
+  renderTempScatter();
+  renderTempBands();
+  renderMonthlyTemp();
+  renderWeatherInsights();
+}
+
+function renderWeatherKpis() {
+  const cz = weatherData.comfort_zone;
+  // Find worst weather day
+  const temps = weatherData.temperature;
+  const worst = temps.reduce((a,b) => a.usage_kwh > b.usage_kwh ? a : b, temps[0] || {});
+  document.getElementById('weatherKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Comfort Zone</div><div class="kpi-value green">${cz.low}–${cz.high}°F</div><div class="kpi-sub">Temp range with below-avg usage</div></div>
+    <div class="kpi-card"><div class="kpi-label">HVAC Premium</div><div class="kpi-value red">+${fmt(cz.premium_pct,1)}%</div><div class="kpi-sub">Extra usage outside comfort zone</div></div>
+    <div class="kpi-card"><div class="kpi-label">In-Zone Avg</div><div class="kpi-value">${fmt(cz.avg_kwh_in_zone,1)}</div><div class="kpi-sub">kWh/day within comfort zone</div></div>
+    <div class="kpi-card"><div class="kpi-label">Outside-Zone Avg</div><div class="kpi-value">${fmt(cz.avg_kwh_outside,1)}</div><div class="kpi-sub">kWh/day outside comfort zone</div></div>
+  `;
+}
+
+function renderTempScatter() {
+  const data = weatherData.temperature;
+  tempScatterChart = destroyChart(tempScatterChart);
+  const seasonColors = { cold: COLORS.blue, mild: COLORS.green, warm: COLORS.amber, hot: COLORS.red };
+  const datasets = ['cold','mild','warm','hot'].map(s => ({
+    label: s.charAt(0).toUpperCase() + s.slice(1),
+    data: data.filter(d => d.season === s).map(d => ({ x: d.avg_temp, y: d.usage_kwh })),
+    backgroundColor: seasonColors[s] + '88',
+    pointRadius: 4,
+  }));
+  tempScatterChart = new Chart(document.getElementById('tempScatterChart'), {
+    type: 'scatter', data: { datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: 'Avg Temperature (°F)' } },
+        y: { title: { display: true, text: 'Usage (kWh)' }, beginAtZero: true },
+      },
+    },
+  });
+}
+
+function renderTempBands() {
+  const bands = weatherData.temp_bands;
+  tempBandChart = destroyChart(tempBandChart);
+  const colors = bands.map(b => {
+    if (b.band.includes('<30') || b.band.includes('30-45')) return COLORS.blue + 'AA';
+    if (b.band.includes('45-60') || b.band.includes('60-75')) return COLORS.green + 'AA';
+    return COLORS.red + 'AA';
+  });
+  tempBandChart = new Chart(document.getElementById('tempBandChart'), {
+    type: 'bar',
+    data: {
+      labels: bands.map(b => b.band + '°F'),
+      datasets: [
+        { label: 'Avg kWh/day', data: bands.map(b => b.avg_kwh), backgroundColor: colors },
+      ],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { beginAtZero: true, title: { display: true, text: 'Avg Daily kWh' } } },
+      plugins: { legend: { display: false } },
+    },
+  });
+}
+
+function renderMonthlyTemp() {
+  const m = weatherData.monthly;
+  monthlyTempChart = destroyChart(monthlyTempChart);
+  monthlyTempChart = new Chart(document.getElementById('monthlyTempChart'), {
+    type: 'bar',
+    data: {
+      labels: m.map(d => d.year_month),
+      datasets: [
+        { label: 'Total kWh', data: m.map(d => d.total_kwh), backgroundColor: COLORS.blue + '80', borderRadius: 2, order: 2 },
+        { label: 'Avg Temp (°F)', data: m.map(d => d.avg_temp), type: 'line', borderColor: COLORS.red, borderWidth: 2, pointRadius: 0, yAxisID: 'y1', order: 1, tension: 0.3 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: 'kWh' } },
+        y1: { position: 'right', title: { display: true, text: '°F' }, grid: { display: false } },
+        x: { grid: { display: false } },
+      },
+    },
+  });
+}
+
+function renderWeatherInsights() {
+  const cz = weatherData.comfort_zone;
+  const bands = weatherData.temp_bands;
+  let html = '';
+  html += `<div class="insight-card success"><span class="material-icons">ac_unit</span><span>Your home is most efficient between <span class="insight-val">${cz.low}°F</span> and <span class="insight-val">${cz.high}°F</span> (avg ${fmt(cz.avg_kwh_in_zone,1)} kWh/day). Outside this range, usage jumps ${fmt(cz.premium_pct,1)}% to ${fmt(cz.avg_kwh_outside,1)} kWh/day.</span></div>`;
+  const hotBand = bands.find(b => b.band === '>90');
+  const mildBand = bands.find(b => b.band === '60-75');
+  if (hotBand && mildBand) {
+    const pct = ((hotBand.avg_kwh - mildBand.avg_kwh) / mildBand.avg_kwh * 100).toFixed(0);
+    html += `<div class="insight-card warning"><span class="material-icons">whatshot</span><span>On days above 90°F, you use <span class="insight-val">${pct}% more</span> electricity (${fmt(hotBand.avg_kwh,1)} vs ${fmt(mildBand.avg_kwh,1)} kWh/day). Pre-cooling and raising thermostat 2-3° in afternoon can help.</span></div>`;
+  }
+  document.getElementById('weatherInsights').innerHTML = html;
+}
+
+// ---------------------------------------------------------------------------
+// INSIGHTS TAB
+// ---------------------------------------------------------------------------
+async function loadInsights() {
+  const res = await fetch('/api/tab/insights' + globalFilterQS());
+  insightsData = await res.json();
+  renderEfficiencyFull();
+  renderSavings();
+  renderBaseline();
+  renderAnomalies();
+}
+
+function renderEfficiencyFull() {
+  renderEfficiencyMini(insightsData.efficiency, document.getElementById('efficiencyScore'));
+}
+
+function renderSavings() {
+  const s = insightsData.savings;
+  document.getElementById('savingsTotal').innerHTML = s.total_potential_savings_month > 0
+    ? `<div class="insight-card success"><span class="material-icons">savings</span><span>Total estimated savings potential: <span class="insight-val">${fmtDollar(s.total_potential_savings_month)}/month</span> (${fmtDollar(s.total_potential_savings_year)}/year)</span></div>`
+    : '';
+  document.getElementById('savingsCards').innerHTML = s.recommendations.map(r => `
+    <div class="savings-card">
+      <div class="savings-header">
+        <span class="savings-title">${r.title}</span>
+        <span class="savings-amount">${r.potential_savings_dollars_month > 0 ? '-' + fmtDollar(r.potential_savings_dollars_month) + '/mo' : ''}</span>
+      </div>
+      <div class="savings-detail">${r.detail}</div>
+    </div>
+  `).join('');
+}
+
+function renderBaseline() {
+  const b = insightsData.baseline;
+  document.getElementById('baselineInfo').innerHTML = `
+    <div class="stats-row" style="margin-bottom:16px;">
+      ${statHTML('Always-On Draw', fmt(b.baseline_kwh_per_hour, 2) + ' kWh/hr')}
+      ${statHTML('Monthly Baseload', fmt(b.baseline_kwh_per_month, 0) + ' kWh')}
+      ${statHTML('Monthly Cost', fmtDollar(b.baseline_cost_per_month))}
+      ${statHTML('% of Total Usage', fmt(b.baseline_pct_of_total, 1) + '%')}
+    </div>
+    <div class="insight-card info"><span class="material-icons">power</span><span>Your home draws at least <span class="insight-val">${fmt(b.baseline_kwh_per_hour,2)} kWh/hr</span> 24/7 — that's <span class="insight-val">${fmtDollar(b.baseline_cost_per_month)}/month</span> in always-on costs (fridge, HVAC standby, networking, phantom loads). This is ${fmt(b.baseline_pct_of_total,0)}% of your total electricity bill.</span></div>
+  `;
+
+  // Baseline chart: show HOD with baseline line
+  baselineChart = destroyChart(baselineChart);
+  // Fetch HOD data from usage if available, otherwise use insights data
+  const hodData = usageData.hourly_hod?.all;
+  if (hodData && hodData.length) {
+    baselineChart = new Chart(document.getElementById('baselineChart'), {
+      type: 'bar',
+      data: {
+        labels: hodData.map(d => d.hour + ':00'),
+        datasets: [
+          { label: 'Avg kWh', data: hodData.map(d => d.avg_kwh), backgroundColor: COLORS.blue + '60', borderRadius: 2 },
+          { label: 'Baseload', data: hodData.map(() => b.baseline_kwh_per_hour), type: 'line', borderColor: COLORS.red, borderWidth: 2, borderDash: [6,3], pointRadius: 0, fill: false },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, title: { display: true, text: 'kWh' } } },
+      },
+    });
+  }
+}
+
+function renderAnomalies() {
+  const a = insightsData.anomalies;
+  document.getElementById('anomalySummary').innerHTML = `
+    <div class="stats-row" style="margin-bottom:16px;">
+      ${statHTML('Anomaly Days', a.summary.total_anomaly_days)}
+      ${statHTML('% of All Days', fmt(a.summary.pct_of_all_days, 1) + '%')}
+      ${statHTML('Excess kWh', fmt(a.summary.excess_kwh, 0))}
+      ${statHTML('Excess Cost', fmtDollar(a.summary.excess_cost))}
+      ${statHTML('Weather-Caused', a.summary.weather_caused)}
+      ${statHTML('Behavioral', a.summary.behavioral)}
+    </div>
+  `;
+  if (!a.anomalies.length) {
+    document.getElementById('anomalyTable').innerHTML = '<p style="color:var(--text-secondary);padding:12px;">No significant anomalies detected.</p>';
+    return;
+  }
+  let html = `<table class="data-table"><thead><tr>
+    <th>Date</th><th>Usage (kWh)</th><th>Expected</th><th>% Above</th><th>Cost</th><th>Temp</th><th>Cause</th>
+  </tr></thead><tbody>`;
+  a.anomalies.forEach(r => {
+    html += `<tr class="highlight">
+      <td><strong>${r.date}</strong></td>
+      <td>${fmt(r.usage_kwh,1)}</td><td>${fmt(r.expected_kwh,1)}</td>
+      <td style="color:var(--red)">+${fmt(r.pct_above,1)}%</td>
+      <td>${fmtDollar(r.cost)}</td><td>${r.avg_temp_f != null ? fmt(r.avg_temp_f,0)+'°F' : '—'}</td>
+      <td><span class="badge ${r.likely_cause === 'extreme_weather' ? 'weather' : 'behavioral'}">${r.likely_cause === 'extreme_weather' ? 'Weather' : 'Behavioral'}</span></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('anomalyTable').innerHTML = html;
+}
+
+// ---------------------------------------------------------------------------
+// Init — load Overview tab
+// ---------------------------------------------------------------------------
+(async function init() {
+  await loadOverview();
+  tabLoaded.overview = true;
+})();
+</script>
+</body>
+</html>
