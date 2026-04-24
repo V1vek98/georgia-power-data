@@ -2,7 +2,7 @@
 
 A self-hosted Flask dashboard for visualizing your Georgia Power (Southern Company) electricity usage. Pull daily and hourly data from your account, then explore usage patterns, costs, weather correlations, and efficiency insights across five detailed views.
 
-![Overview](screenshot-overview.png)
+![Overview](screenshots/overview.png)
 
 ---
 
@@ -83,58 +83,58 @@ Open http://127.0.0.1:5000 in your browser.
 
 At-a-glance KPIs, projected monthly bill, efficiency score, and a 30-day usage + cost trend.
 
-![Overview](screenshot-overview.png)
+![Overview](screenshots/overview.png)
 
 ### Usage
 
 Timeline, hour-of-day profile, day-of-week breakdown, and seasonal comparisons.
 
-![Usage](screenshot-usage.png)
+![Usage](screenshots/usage.png)
 
 ### Patterns
 
 Dig into weekday vs. weekend behavior and peak-hour distribution.
 
-![Patterns](screenshot-patterns.png)
+![Patterns](screenshots/patterns.png)
 
 ### Hourly heatmaps
 
 Spot high-usage hours at a glance across the full history.
 
-![Hourly](screenshot-hourly.png)
-![Hourly — all data](screenshot-hourly-all.png)
+![Hourly](screenshots/hourly.png)
+![Hourly — all data](screenshots/hourly-all.png)
 
 ### Calendar heatmap
 
 Quickly identify unusually high or low usage days.
 
-![Calendar](screenshot-calendar.png)
+![Calendar](screenshots/calendar.png)
 
 ### Costs
 
 Month-over-month and year-over-year cost tracking, plus rate and cumulative-cost analysis.
 
-![Costs](screenshot-costs.png)
+![Costs](screenshots/costs.png)
 
 ### Weather correlation
 
 See how temperature drives usage and discover your personal comfort zone.
 
-![Weather](screenshot-weather.png)
+![Weather](screenshots/weather.png)
 
 ### Insights
 
 Efficiency scoring, savings recommendations, and anomaly detection.
 
-![Insights](screenshot-insights.png)
+![Insights](screenshots/insights.png)
 
 ### Mobile
 
 The dashboard is fully responsive.
 
 <p>
-  <img src="screenshot-mobile-overview.png" width="45%" alt="Mobile overview">
-  <img src="screenshot-mobile-costs.png" width="45%" alt="Mobile costs">
+  <img src="screenshots/mobile-overview.png" width="45%" alt="Mobile overview">
+  <img src="screenshots/mobile-costs.png" width="45%" alt="Mobile costs">
 </p>
 
 ---
@@ -158,6 +158,7 @@ georgia-power-data/
 ├── pull_usage.py        # Fetches usage data from Southern Company API
 ├── templates/
 │   └── dashboard.html   # Single-page dashboard (HTML + CSS + JS)
+├── screenshots/         # Dashboard preview images used in this README
 ├── output/              # Your CSV data (gitignored)
 ├── requirements.txt
 ├── .env.example
